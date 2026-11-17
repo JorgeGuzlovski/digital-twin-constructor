@@ -12,6 +12,7 @@ public class Clock : MonoBehaviour
     public float timeScale = 1f;
     public float elapsedTime = 0f;
 
+    // Global clock events
     public event Action<float> OnSimulationTick;
     public event Action OnPaused;
     public event Action OnResumed;
@@ -24,6 +25,7 @@ public class Clock : MonoBehaviour
             Instance = this;
             DontDestroyOnLoad(gameObject);
 
+            // Set simulator bindings palette
             inputActions = new SimulationInputSystem();
         }
         else
@@ -31,6 +33,7 @@ public class Clock : MonoBehaviour
             Destroy(gameObject);
         }
     }
+
 
     private void OnEnable()
     {
@@ -55,6 +58,7 @@ public class Clock : MonoBehaviour
         SetPaused(!paused);
     }
 
+    // Pause simulation tick
     public void SetPaused(bool value)
     {
         if (paused == value)
@@ -70,12 +74,14 @@ public class Clock : MonoBehaviour
         Debug.Log(paused ? "Simulation Paused" : "Simulation Resumed");
     }
 
+    // Scale simulation tick with set value
     public void SetTimeScale(float value)
     {
         timeScale = Mathf.Max(0f, value);
         OnTimeScaleChanged?.Invoke(timeScale);
     }
 
+    // Clock ticks based on physical ticks, neither then serialized frames
     private void FixedUpdate()
     {
         if (paused)

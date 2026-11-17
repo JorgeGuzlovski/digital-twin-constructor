@@ -2,57 +2,69 @@
 using System;
 using UnityEngine;
 
-public class Collector : ProductDepot
+public class Collector : MonoBehaviour, IProductSink
 {
-    public ProductDepot depotToTakeFrom;
-    public float overallCollectedProducts = 0;
     public string collectorName = "Collector #1";
+    public int overallCollectedProducts = 0;
     public List<Product> collectedProducts = new List<Product>();
 
     public event Action<Product> OnProductionCollected;
 
-    private void Start()
-    {
-        depotName = collectorName;
+    [SerializeField] private MonoBehaviour sourceDepot;
+    private IProductSource source;
 
-        Clock.Instance.OnSimulationTick += HandleSimulationTick;
+    [SerializeField] private ProductState acceptState = ProductState.Finished;
+
+    private void Awake()
+    {
+        source = sourceDepot as IProductSource;
+        if (source == null)
+        {
+            Debug.LogError($"{gameObject.name}: sourceDepot does not implement IProductSource");
+        }
     }
 
-    public override bool HasProduct()
+    private void Start()
     {
-        return collectedProducts.Count > 0;
+        if (Clock.Instance != null)
+        {
+            Clock.Instance.OnSimulationTick += HandleSimulationTick;
+        }
+        else
+        {
+            Debug.LogError("Collector: Clock.Instance is null");
+        }
+    }
+
+    // Always ready to collect
+    public bool CanAccept => true;
+
+    public void Accept(Product product)
+    {
+        overallCollectedProducts++;
+        collectedProducts.Add(product);
+        OnProductionCollected?.Invoke(product);
+        Debug.Log($"{collectorName}: received product: {product}");
     }
 
     private void HandleSimulationTick(float tick)
     {
-        if (depotToTakeFrom != null && depotToTakeFrom.HasProduct())
+        if (source == null || !source.HasProduct) return;
+
+        Product p = source.Peek();
+        if (p.state != acceptState) return;
+        if (p != null && CanAccept)
         {
-            Product p = depotToTakeFrom.GiveProduct();
-            if (p != null)
-            {
-                RecieveProduct(p);
-            }
+            p = source.Take();
+            Accept(p);
         }
     }
 
-    private Product _lastCollectedProduct = null;
-
-    public override void RecieveProduct(Product product)
+    private void OnDestroy()
     {
-        overallCollectedProducts++;
-        _lastCollectedProduct = product;
-        collectedProducts.Add(product);
-        _lastCollectedProduct.SetLastDepot(this);
-        OnProductionCollected?.Invoke(product);
-        Debug.Log($"{collectorName}: recieved product: {product}");
-        DespawnProduct(_lastCollectedProduct);
+        if (Clock.Instance != null)
+        {
+            Clock.Instance.OnSimulationTick -= HandleSimulationTick;
+        }
     }
-
-    private void DespawnProduct(Product product)
-    {
-        if (product.GetProductObject() != null) 
-            Destroy(product.GetProductObject());
-    }
-
-    public override Product GiveProduct() {  return null; }
 }

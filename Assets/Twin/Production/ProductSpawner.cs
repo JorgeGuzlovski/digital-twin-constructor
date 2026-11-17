@@ -1,75 +1,76 @@
 ﻿using UnityEngine;
 
-public class ProductSpawner : MonoBehaviour
+public class ProductSpawner : MonoBehaviour, IProductSource
 {
     public ProductType productType = ProductType.Stick;
+    public string spawnerName = "Spawner";
 
     [Tooltip("Spawn interval in simulation time seconds")]
     public float spawnInterval = 1.0f;
-
-    public LogicalConveyor connectedConveyor;
 
     public int spawnedCount = 0;
 
     private float spawnTimer = 0f;
     private int nextProductId = 1;
+    private Product pendingProduct;
 
-    private Product productToSpawn;
-    private float EPS = 0.00001f;
-
+    private RouteConfig routeConfig;
 
     private void Start()
     {
         if (Clock.Instance != null)
         {
             Clock.Instance.OnSimulationTick += HandleSimulationTick;
-
-            productToSpawn = new Product(
-                id: nextProductId,
-                type: productType
-            );
         }
         else
         {
             Debug.LogError("ProductSpawner: Clock.Instance is null");
         }
+
+        routeConfig = GlobalRoutesConfig.Instance != null
+        ? GlobalRoutesConfig.Instance.GetRoute(productType)
+        : null;
+
+        if (routeConfig == null)
+            Debug.LogError($"{spawnerName}: no route for {productType}");
+    }
+
+    public bool HasProduct => pendingProduct != null;
+
+    public Product Peek() => pendingProduct;
+
+    public Product Take()
+    {
+        if (pendingProduct == null) return null;
+
+        Product p = pendingProduct;
+        pendingProduct = null;
+        spawnedCount++;
+        return p;
     }
 
     private void HandleSimulationTick(float tick)
     {
-        if (spawnInterval < EPS) { return; }
-        spawnTimer += tick;
+        // If not taken - no need to proceed producing
+        if (pendingProduct != null) return;
 
-        while (spawnTimer >= spawnInterval)
+        spawnTimer += tick;
+        if (spawnTimer >= spawnInterval)
         {
-            spawnTimer -= spawnInterval;
+            spawnTimer = 0f;
             SpawnProduct();
         }
     }
 
     private void SpawnProduct()
     {
-        nextProductId++;
-        spawnedCount++;
-        productToSpawn.createdAt = Clock.Instance.elapsedTime;
-        Debug.Log($"Spawned: {productToSpawn}");
-        GiveToConveyor();
-        productToSpawn = new Product(
-                id: nextProductId,
-                type: productType
-            );
-    }
-
-    private void GiveToConveyor()
-    {
-        if (connectedConveyor != null)
-        {
-            connectedConveyor.RecieveProduct(productToSpawn);
-        }
-        else
-        {
-            Debug.LogWarning("No connected conveyor to give the product to.");
-        }
+        pendingProduct = new Product(
+            id: nextProductId++,
+            type: productType,
+            createdAt: Clock.Instance.elapsedTime,
+            routeConfig: routeConfig
+        );
+        Debug.Log($"Spawned: {pendingProduct}");
     }
 
     private void OnDestroy()

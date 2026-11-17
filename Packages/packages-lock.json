@@ -1,5 +1,12 @@
 {
   "dependencies": {
+    "com.strodio.serializable-dictionary": {
+      "version": "https://github.com/StromKuo/SerializableDictionary.git",
+      "depth": 0,
+      "source": "git",
+      "dependencies": {},
+      "hash": "ecc609c841a94e5e709c1614ee2c7bb5d4a1b179"
+    },
     "com.unity.ai.navigation": {
       "version": "2.0.4",
       "depth": 0,

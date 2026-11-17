@@ -1,116 +1,108 @@
 ﻿using UnityEngine;
 
-public enum StationCondition
+public enum StationCondition { Idle, Processing, Ready }
+
+public class Station : MonoBehaviour, IProductSource
 {
-    Idle,
-    TakingFromConveyor,
-    Processing,
-    GivingToConveyor,
-    None
-}
+    [SerializeField] private string stationName = "Station #1";
+    [SerializeField] private OperationType operationType = OperationType.None;
+    [SerializeField] private float processingTime = 0.9f;
+    [SerializeField] private Conveyor inputConveyor;
 
-public class Station : ProductDepot
-{
-    public string stationName = "Station #1";
-    public float processingTime = 0.9f;
-    private float processingTimer = 0f;
-
-    private StationCondition currentCondition = StationCondition.Idle;
-
-    public SphereCollider workSpace;
-
+    private LogicalConveyor inputSegment;
+    private float processingTimer;
+    private float blockedTimer;
+    private StationCondition condition = StationCondition.Idle;
     private Product product;
 
-    [Header("Visual, API, Physics")]
-    public Conveyor conveyorToTakeFrom;
-    public Conveyor conveyorToGiveTo;
+    public string StationName => stationName;
+    public OperationType Operation => operationType;
+    public StationCondition Condition => condition;
+    public float BlockedTime => blockedTimer;
 
-    [Header("Logic")]
-    public LogicalConveyor logicalConveyorToTakeFrom;
-    public LogicalConveyor logicalConveyorToGiveTo;
+    public bool HasProduct => condition == StationCondition.Ready && product != null;
+
+    private void Awake()
+    {
+        if (inputConveyor != null)
+            inputSegment = inputConveyor.GetSegmentFor(operationType);
+    }
 
     private void Start()
     {
-        if (Clock.Instance != null)
+        if (Clock.Instance == null)
         {
-            Clock.Instance.OnSimulationTick += HandleSimulationTick;
-            currentCondition = StationCondition.Idle;
-            depotName = stationName;
+            Debug.LogError($"Station {stationName}: Clock.Instance is null");
+            return;
         }
-        else
-        {
-            Debug.LogError("Station: Clock.Instance is null");
-        }
+        Clock.Instance.OnSimulationTick += HandleSimulationTick;
+
+        if (operationType == OperationType.None)
+            Debug.LogError($"Station {stationName}: operationType is None");
+
+        if (inputSegment == null)
+            Debug.LogError($"Station {stationName}: no segment for {operationType} on {inputConveyor?.ConveyorName}");
     }
 
-    public override bool HasProduct()
+    private void OnDestroy()
     {
-        return product != null;
+        if (Clock.Instance != null)
+            Clock.Instance.OnSimulationTick -= HandleSimulationTick;
+    }
+
+    public Product Peek() => HasProduct ? product : null;
+
+    public Product Take()
+    {
+        if (!HasProduct) return null;
+
+        Product p = product;
+        product = null;
+        processingTimer = 0f;
+        condition = StationCondition.Idle;
+        return p;
     }
 
     private void HandleSimulationTick(float tick)
     {
-        switch (currentCondition)
+        switch (condition)
         {
             case StationCondition.Idle:
-                if (logicalConveyorToTakeFrom != null && logicalConveyorToTakeFrom.productsLayed.Count > 0)
-                {
-                    currentCondition = StationCondition.TakingFromConveyor;
-                }
-                break;
-
-            case StationCondition.TakingFromConveyor:
-                product = logicalConveyorToTakeFrom.GiveProduct();
-                if (product != null)
-                {
-                    product.SetLastDepot(logicalConveyorToTakeFrom);
-                    product.SetLastStation(this);
-                    product.SetNextDepot(logicalConveyorToGiveTo);
-                    processingTimer = 0f;
-                    currentCondition = StationCondition.Processing;
-                    Debug.Log($"Station {stationName} took product {product.id} from {logicalConveyorToTakeFrom.logicalConveyorName}");
-                }
-                else
-                {
-                    currentCondition = StationCondition.Idle;
-                }
+                TryTakeProduct();
                 break;
 
             case StationCondition.Processing:
                 processingTimer += tick;
                 if (processingTimer >= processingTime)
                 {
-                    currentCondition = StationCondition.GivingToConveyor;
+                    product.AdvanceRoute();
+                    if (product.IsRouteComplete)
+                        product.state = ProductState.Finished;
+                    condition = StationCondition.Ready;
+                    Debug.Log($"{stationName}: product {product.id} done {operationType} → {product.CurrentOperation}");
                 }
                 break;
 
-            case StationCondition.GivingToConveyor:
-                if (logicalConveyorToGiveTo != null && product != null)
-                {
-                    logicalConveyorToGiveTo.RecieveProduct(product);
-                    Debug.Log($"Station {stationName} gave product {product.id} to {logicalConveyorToGiveTo.logicalConveyorName}");
-                    product = null;
-                }
-                currentCondition = StationCondition.Idle;
+            case StationCondition.Ready:
+                blockedTimer += tick;
                 break;
         }
     }
 
-    public override void RecieveProduct(Product product)
+    private void TryTakeProduct()
     {
-        this.product = product;
-        if (this.product != null)
-        {
-            this.product.SetLastDepot(this);
-            this.product.SetLastStation(this);
-        }
-    }
+        if (inputSegment == null || !inputSegment.HasProduct) return;
 
-    public override Product GiveProduct()
-    {
-        Product p = product;
-        product = null;
-        currentCondition = StationCondition.Idle;
-        return p;
+        Product p = inputSegment.Peek();
+        if (p == null || p.CurrentOperation != operationType) return;
+
+        p = inputSegment.Take();
+        if (p == null) return;
+
+        product = p;
+        product.state = ProductState.InProcess;
+        processingTimer = 0f;
+        condition = StationCondition.Processing;
+        Debug.Log($"{stationName}: took product {p.id} for {operationType}");
     }
 }

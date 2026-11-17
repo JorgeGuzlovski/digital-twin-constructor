@@ -1,44 +1,96 @@
-﻿using System.Collections.Generic;
+﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 
-public class Conveyor : ProductDepot
+[Serializable]
+public class ConveyorInput
 {
-    public List<LogicalConveyor> logicalConveyors = new List<LogicalConveyor>();
-    public string conveyorName = "Conveyor #1";
-    public float speed = 1.0f;
+    public string label;
+    public MonoBehaviour source;
+}
 
-    public override bool HasProduct()
+public class Conveyor : MonoBehaviour
+{
+    [SerializeField] private string conveyorName = "Conveyor #1";
+    [SerializeField] private float speed = 1f;
+    [SerializeField] public List<LogicalConveyor> logicalConveyors = new List<LogicalConveyor>();
+    [SerializeField] private List<ConveyorInput> inputs = new List<ConveyorInput>();
+    [SerializeField] private LogicalConveyor outputSegment;
+
+    private readonly List<IProductSource> resolvedSources = new List<IProductSource>();
+
+    public string ConveyorName => conveyorName;
+    public float Speed => speed;
+    public IReadOnlyList<LogicalConveyor> Segments => logicalConveyors;
+
+    private void Awake()
     {
-        foreach (LogicalConveyor logicalConveyor in logicalConveyors)
+        resolvedSources.Clear();
+        for (int i = 0; i < inputs.Count; i++)
         {
-            if (logicalConveyor.HasProduct()) { return true; }
+            IProductSource src = inputs[i].source as IProductSource;
+            if (inputs[i].source != null && src == null)
+                Debug.LogError($"{conveyorName}: input[{i}] source does not implement IProductSource");
+            resolvedSources.Add(src);
         }
-        return false;
+
+        for (int i = 0; i < logicalConveyors.Count; i++)
+        {
+            if (logicalConveyors[i] == null)
+            {
+                Debug.LogError($"{conveyorName}: segment[{i}] is null");
+                continue;
+            }
+            if (logicalConveyors[i].FeedsOperation == OperationType.None)
+                Debug.LogWarning($"{conveyorName}: segment[{i}] has feedsOperation = None");
+        }
     }
 
-    public override void RecieveProduct(Product product)
+    private void Start()
     {
-        ProductDepot nextDepot = product.GetNextDepot();
-
-        LogicalConveyor targetLogical = logicalConveyors.Find(lc => lc == nextDepot);
-
-        if (targetLogical != null)
+        if (Clock.Instance == null)
         {
-            targetLogical.RecieveProduct(product);
+            Debug.LogError($"{conveyorName}: Clock.Instance is null");
+            return;
         }
-        else
-        {
-            Debug.LogError($"Conveyor: Next depot {nextDepot} not found in logical conveyors");
-        }
+        Clock.Instance.OnSimulationTick += HandleSimulationTick;
     }
 
-    public override Product GiveProduct()
+    private void OnDestroy()
     {
-        if (logicalConveyors.Count > 0)
-        {
-            return logicalConveyors[logicalConveyors.Count - 1].GiveProduct();
-        }
-        Debug.LogWarning($"{conveyorName}: No logical conveyors");
+        if (Clock.Instance != null)
+            Clock.Instance.OnSimulationTick -= HandleSimulationTick;
+    }
+
+    public LogicalConveyor GetSegmentFor(OperationType operation)
+    {
+        if (operation == OperationType.None || operation == OperationType.Done)
+            return null;
+
+        for (int i = 0; i < logicalConveyors.Count; i++)
+            if (logicalConveyors[i] != null && logicalConveyors[i].FeedsOperation == operation)
+                return logicalConveyors[i];
+
         return null;
+    }
+
+    private void HandleSimulationTick(float tick)
+    {
+        for (int i = 0; i < resolvedSources.Count; i++)
+        {
+            IProductSource src = resolvedSources[i];
+            if (src == null || !src.HasProduct) continue;
+
+            Product p = src.Peek();
+            if (p == null) continue;
+
+            LogicalConveyor target = p.IsRouteComplete ? outputSegment : GetSegmentFor(p.CurrentOperation);
+            if (target == null || !target.CanAccept) continue;
+
+            p = src.Take();
+            if (p == null) continue;
+
+            target.Accept(p);
+        }
     }
 }

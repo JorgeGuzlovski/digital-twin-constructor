@@ -1,37 +1,50 @@
-﻿using UnityEngine;
-using System.Collections.Generic;
+﻿using System.Collections.Generic;
+using UnityEngine;
 
-public class LogicalConveyor : ProductDepot
+public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
 {
-    public string logicalConveyorName = "LogicalConveyor #1";
-    public Queue<Station> stationsConnected = new Queue<Station>();
-    public Queue<Product> productsLayed = new Queue<Product>();
-    private Product lastDequeuedProduct;
+    [SerializeField] private string logicalConveyorName = "LogicalConveyor #1";
+    [SerializeField] private int capacity = 10;
 
-    public override bool HasProduct()
+    private readonly Queue<Product> products = new Queue<Product>();
+
+    public string LogicalConveyorName => logicalConveyorName;
+    public int Count => products.Count;
+    public int Capacity => capacity;
+
+    public bool HasProduct => products.Count > 0;
+    public bool CanAccept => capacity <= 0 || products.Count < capacity;
+
+    [SerializeField] private OperationType feedsOperation = OperationType.None;
+    public OperationType FeedsOperation => feedsOperation;
+
+    public Product Peek()
     {
-        return productsLayed.Count > 0;
+        return products.Count > 0 ? products.Peek() : null;
     }
 
-    public override void RecieveProduct(Product product)
+    public Product Take()
     {
-        productsLayed.Enqueue(product);
-
-        Debug.Log($"{logicalConveyorName}: Product {product.id} received and added to the queue. Total products in queue: {productsLayed.Count}");
-    }
-
-    public override Product GiveProduct()
-    {
-        if (productsLayed.Count != 0)
-        {
-            lastDequeuedProduct = productsLayed.Dequeue();
-            Debug.Log($"{logicalConveyorName}: Product {lastDequeuedProduct.id} given from the queue. Total products in queue: {productsLayed.Count}");
-            return lastDequeuedProduct;
-        }
-        else
-        {
-            Debug.LogWarning("Conveyor: No products to give");
+        if (products.Count == 0)
             return null;
+
+        Product p = products.Dequeue();
+        Debug.Log($"{logicalConveyorName}: product {p.id} taken. In queue: {products.Count}");
+        return p;
+    }
+
+    public void Accept(Product product)
+    {
+        if (product == null)
+            return;
+
+        if (!CanAccept)
+        {
+            Debug.LogWarning($"{logicalConveyorName}: overflow, product {product.id} not accepted");
+            return;
         }
+
+        products.Enqueue(product);
+        Debug.Log($"{logicalConveyorName}: product {product.id} accepted. In queue: {products.Count}");
     }
 }
