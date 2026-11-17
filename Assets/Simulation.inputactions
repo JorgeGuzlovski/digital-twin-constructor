@@ -1,0 +1,34 @@
+{
+    "name": "Simulation",
+    "maps": [
+        {
+            "name": "Simulation",
+            "id": "e288fa93-5a45-4bf6-a5f1-104d170e3528",
+            "actions": [
+                {
+                    "name": "TogglePause",
+                    "type": "Button",
+                    "id": "d2ff0ed7-6562-4c0f-8f04-0e3192f20afe",
+                    "expectedControlType": "",
+                    "processors": "",
+                    "interactions": "",
+                    "initialStateCheck": false
+                }
+            ],
+            "bindings": [
+                {
+                    "name": "",
+                    "id": "7e3d417f-ae26-4b80-9fc0-af65ff1caa7f",
+                    "path": "<Keyboard>/p",
+                    "interactions": "",
+                    "processors": "",
+                    "groups": "",
+                    "action": "TogglePause",
+                    "isComposite": false,
+                    "isPartOfComposite": false
+                }
+            ]
+        }
+    ],
+    "controlSchemes": []
+}
