@@ -10,6 +10,8 @@ public class Product
     public ProductType type;
     public ProductState state;
     public float createdAt;
+    public GameObject visualObject;
+    public Transform visualTransform;
 
     private readonly RouteConfig routeConfig;
     private int routeStepIndex;

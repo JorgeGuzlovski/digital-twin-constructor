@@ -168,12 +168,12 @@ MonoBehaviour:
   conveyorName: Conveyor #1
   speed: 1
   logicalConveyors:
-  - {fileID: 1040274181}
   - {fileID: 1263012660}
+  - {fileID: 1040274181}
   inputs:
   - label: Feed Stick
     source: {fileID: 744851826}
-  - label: Feed Stick
+  - label: Return Stick
     source: {fileID: 535176857}
   outputSegment: {fileID: 1263012660}
 --- !u!1 &184964131
@@ -222,6 +222,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   productType: 1
   spawnerName: Spawner
+  stickPrefab: {fileID: 0}
+  conePrefab: {fileID: 0}
+  spawnPoint: {fileID: 0}
   spawnInterval: 1
   spawnedCount: 0
 --- !u!1 &330585543
@@ -594,10 +597,11 @@ Transform:
   m_GameObject: {fileID: 454547041}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 2, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 458932242}
   m_Father: {fileID: 876026484}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &454547043
@@ -613,10 +617,56 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   collectorName: Collector #1
-  overallCollectedProducts: 0
-  collectedProducts: []
   sourceDepot: {fileID: 1263012660}
   acceptState: 2
+  workSpace: {fileID: 458932243}
+  overallCollectedProducts: 0
+  collectedProducts: []
+--- !u!1 &458932241
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 458932242}
+  - component: {fileID: 458932243}
+  m_Layer: 0
+  m_Name: BoxWorkSpace
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &458932242
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458932241}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 454547042}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &458932243
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 458932241}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: b486c07e10599f8468844d25b961b23a, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  size: {x: 0.5, y: 0.5, z: 0.5}
 --- !u!1 &530146280
 GameObject:
   m_ObjectHideFlags: 0
@@ -693,10 +743,11 @@ Transform:
   m_GameObject: {fileID: 535176855}
   serializedVersion: 2
   m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 1, y: 0, z: 1}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
-  m_Children: []
+  m_Children:
+  - {fileID: 1488142695}
   m_Father: {fileID: 876026484}
   m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
 --- !u!114 &535176857
@@ -712,9 +763,13 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stationName: Station #1
-  operationType: 1
-  processingTime: 1.5
-  inputConveyor: {fileID: 38773356}
+  workspace: {fileID: 1488142696}
+  gripTransform: {fileID: 0}
+  inputSegments:
+  - {fileID: 1040274181}
+  operations:
+  - operation: 1
+    processingTime: 0.9
 --- !u!1 &620597040
 GameObject:
   m_ObjectHideFlags: 0
@@ -897,6 +952,9 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   productType: 0
   spawnerName: Spawner
+  stickPrefab: {fileID: 377537740419796218, guid: 40786eb6296d2344aa8228cb8200d432, type: 3}
+  conePrefab: {fileID: 0}
+  spawnPoint: {fileID: 744851825}
   spawnInterval: 1
   spawnedCount: 0
 --- !u!1 &814312711
@@ -1167,8 +1225,8 @@ Transform:
   m_PrefabAsset: {fileID: 0}
   m_GameObject: {fileID: 1040274179}
   serializedVersion: 2
-  m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 2.5, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1188,7 +1246,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   logicalConveyorName: LogicalConveyor #1
   capacity: 10
-  feedsOperation: 1
+  servedOperations: 01000000
+  acceptedTypes: 
+  startPoint: {x: 0, y: 0, z: 0}
+  endPoint: {x: 5, y: 0, z: 0}
 --- !u!1 &1259195732
 GameObject:
   m_ObjectHideFlags: 0
@@ -1234,9 +1295,10 @@ MonoBehaviour:
   m_Name: 
   m_EditorClassIdentifier: 
   stationName: Station #1
-  operationType: 5
-  processingTime: 0.9
-  inputConveyor: {fileID: 0}
+  workspace: {fileID: 0}
+  gripTransform: {fileID: 0}
+  inputSegments: []
+  operations: []
 --- !u!1 &1263012658
 GameObject:
   m_ObjectHideFlags: 0
@@ -1263,7 +1325,7 @@ Transform:
   m_GameObject: {fileID: 1263012658}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalPosition: {x: 7.5, y: 0, z: 0}
   m_LocalScale: {x: 1, y: 1, z: 1}
   m_ConstrainProportionsScale: 0
   m_Children: []
@@ -1283,7 +1345,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   logicalConveyorName: LogicalConveyor #2
   capacity: 10
-  feedsOperation: 8
+  servedOperations: 
+  acceptedTypes: 
+  startPoint: {x: 5, y: 0, z: 0}
+  endPoint: {x: 10, y: 0, z: 0}
 --- !u!1 &1299106579
 GameObject:
   m_ObjectHideFlags: 0
@@ -1446,7 +1511,55 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   logicalConveyorName: LogicalConveyor #2
   capacity: 10
-  feedsOperation: 8
+  servedOperations: 
+  acceptedTypes: 
+  startPoint: {x: 0, y: 0, z: 0}
+  endPoint: {x: 5, y: 0, z: 0}
+--- !u!1 &1488142694
+GameObject:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  serializedVersion: 6
+  m_Component:
+  - component: {fileID: 1488142695}
+  - component: {fileID: 1488142696}
+  m_Layer: 0
+  m_Name: SphericalWorkSpace
+  m_TagString: Untagged
+  m_Icon: {fileID: 0}
+  m_NavMeshLayer: 0
+  m_StaticEditorFlags: 0
+  m_IsActive: 1
+--- !u!4 &1488142695
+Transform:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1488142694}
+  serializedVersion: 2
+  m_LocalRotation: {x: -0, y: -0, z: -0, w: 1}
+  m_LocalPosition: {x: 0, y: 0, z: 0}
+  m_LocalScale: {x: 1, y: 1, z: 1}
+  m_ConstrainProportionsScale: 0
+  m_Children: []
+  m_Father: {fileID: 535176856}
+  m_LocalEulerAnglesHint: {x: 0, y: 0, z: 0}
+--- !u!114 &1488142696
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 1488142694}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: f0e553613af139f409b1321efe69f801, type: 3}
+  m_Name: 
+  m_EditorClassIdentifier: 
+  radius: 2
 --- !u!1 &1494583424
 GameObject:
   m_ObjectHideFlags: 0
@@ -1493,7 +1606,10 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   logicalConveyorName: LogicalConveyor #1
   capacity: 10
-  feedsOperation: 8
+  servedOperations: 
+  acceptedTypes: 
+  startPoint: {x: 0, y: 0, z: 0}
+  endPoint: {x: 5, y: 0, z: 0}
 --- !u!1 &1752581929
 GameObject:
   m_ObjectHideFlags: 0
@@ -1649,7 +1765,7 @@ GameObject:
   m_Icon: {fileID: 0}
   m_NavMeshLayer: 0
   m_StaticEditorFlags: 0
-  m_IsActive: 1
+  m_IsActive: 0
 --- !u!4 &2065073437
 Transform:
   m_ObjectHideFlags: 0

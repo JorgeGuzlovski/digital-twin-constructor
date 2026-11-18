@@ -4,6 +4,9 @@ public class ProductSpawner : MonoBehaviour, IProductSource
 {
     public ProductType productType = ProductType.Stick;
     public string spawnerName = "Spawner";
+    public GameObject stickPrefab;
+    public GameObject conePrefab;
+    public Transform spawnPoint;
 
     [Tooltip("Spawn interval in simulation time seconds")]
     public float spawnInterval = 1.0f;
@@ -70,6 +73,14 @@ public class ProductSpawner : MonoBehaviour, IProductSource
             createdAt: Clock.Instance.elapsedTime,
             routeConfig: routeConfig
         );
+        GameObject prefab = pendingProduct.type == ProductType.Stick ? stickPrefab : conePrefab;
+        if (prefab != null)
+        {
+            pendingProduct.visualObject = Instantiate(prefab);
+            pendingProduct.visualTransform = pendingProduct.visualObject.transform;
+            if (spawnPoint != null)
+                pendingProduct.visualTransform.position = spawnPoint.position;
+        }
         Debug.Log($"Spawned: {pendingProduct}");
     }
 

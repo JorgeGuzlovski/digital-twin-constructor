@@ -18,6 +18,7 @@ public class Conveyor : MonoBehaviour
     [SerializeField] private LogicalConveyor outputSegment;
 
     private readonly List<IProductSource> resolvedSources = new List<IProductSource>();
+    private bool warnedNoOutput;
 
     public string ConveyorName => conveyorName;
     public float Speed => speed;
@@ -41,9 +42,11 @@ public class Conveyor : MonoBehaviour
                 Debug.LogError($"{conveyorName}: segment[{i}] is null");
                 continue;
             }
-            if (logicalConveyors[i].FeedsOperation == OperationType.None)
-                Debug.LogWarning($"{conveyorName}: segment[{i}] has feedsOperation = None");
+            logicalConveyors[i].SetConveyor(this);
         }
+
+        if (outputSegment != null && !logicalConveyors.Contains(outputSegment))
+            Debug.LogWarning($"{conveyorName}: outputSegment is not in logicalConveyors list");
     }
 
     private void Start()
@@ -62,18 +65,6 @@ public class Conveyor : MonoBehaviour
             Clock.Instance.OnSimulationTick -= HandleSimulationTick;
     }
 
-    public LogicalConveyor GetSegmentFor(OperationType operation)
-    {
-        if (operation == OperationType.None || operation == OperationType.Done)
-            return null;
-
-        for (int i = 0; i < logicalConveyors.Count; i++)
-            if (logicalConveyors[i] != null && logicalConveyors[i].FeedsOperation == operation)
-                return logicalConveyors[i];
-
-        return null;
-    }
-
     private void HandleSimulationTick(float tick)
     {
         for (int i = 0; i < resolvedSources.Count; i++)
@@ -84,13 +75,37 @@ public class Conveyor : MonoBehaviour
             Product p = src.Peek();
             if (p == null) continue;
 
-            LogicalConveyor target = p.IsRouteComplete ? outputSegment : GetSegmentFor(p.CurrentOperation);
-            if (target == null || !target.CanAccept) continue;
+            LogicalConveyor target = null;
+
+            if (p.IsRouteComplete)
+            {
+                target = outputSegment;
+                if (target == null && !warnedNoOutput)
+                {
+                    warnedNoOutput = true;
+                    Debug.LogWarning($"{conveyorName}: product {p.id} is route-complete but outputSegment is not set");
+                }
+            }
+            else
+            {
+                foreach (var seg in logicalConveyors)
+                {
+                    if (seg != null && seg.Serves(p) && seg.CanAccept)
+                    {
+                        target = seg;
+                        break;
+                    }
+                }
+            }
+
+            if (target == null) continue;
 
             p = src.Take();
             if (p == null) continue;
-
             target.Accept(p);
         }
+
+        foreach (var seg in logicalConveyors)
+            if (seg != null) seg.MoveProducts(tick);
     }
 }
