@@ -2,7 +2,7 @@
 using System.Collections.Generic;
 using UnityEngine;
 
-public class Collector : MonoBehaviour, IProductSink
+public class Collector : MonoBehaviour, IProductSink, ISimTickable
 {
     [SerializeField] private string collectorName = "Collector";
     [SerializeField] private MonoBehaviour sourceDepot;
@@ -10,6 +10,8 @@ public class Collector : MonoBehaviour, IProductSink
     [SerializeField] private string requiredTag = "finished";
     [SerializeField] private string forbiddenTag = "";
     [SerializeField] private bool destroyVisual = true;
+    [SerializeField] private float stuckWarnAfter = 3f;
+    private float stuckTimer;
 
     public int overallCollectedProducts;
     private readonly List<Product> collected = new List<Product>();
@@ -34,16 +36,9 @@ public class Collector : MonoBehaviour, IProductSink
             Debug.LogError($"{collectorName}: Clock.Instance is null");
             return;
         }
-        Clock.Instance.OnSimulationTick += HandleTick;
 
         if (source == null) Debug.LogError($"{collectorName}: source is not assigned or invalid");
         if (workSpace == null) Debug.LogWarning($"{collectorName}: no workspace — reachability gate disabled");
-    }
-
-    private void OnDestroy()
-    {
-        if (Clock.Instance != null)
-            Clock.Instance.OnSimulationTick -= HandleTick;
     }
 
     public void Accept(Product product)
@@ -58,16 +53,29 @@ public class Collector : MonoBehaviour, IProductSink
         if (destroyVisual) ProductVisual.Clear(product);
     }
 
-    private void HandleTick(float tick)
+    public void SimTick(float tick)
     {
-        if (source == null || !source.HasProduct) return;
+        if (source == null || !source.HasProduct) { stuckTimer = 0f; return; }
 
         Product p = source.Peek();
-        if (p == null) return;
-        if (!string.IsNullOrEmpty(requiredTag) && !p.HasTag(requiredTag)) return;
-        if (!string.IsNullOrEmpty(forbiddenTag) && p.HasTag(forbiddenTag)) return;
-        if (workSpace != null && !workSpace.CanReach(p)) return;
+        if (p == null) { stuckTimer = 0f; return; }
 
+        bool tagOk = string.IsNullOrEmpty(requiredTag) || p.HasTag(requiredTag);
+        bool forbiddenOk = string.IsNullOrEmpty(forbiddenTag) || !p.HasTag(forbiddenTag);
+        bool reachOk = workSpace == null || workSpace.CanReach(p);
+
+        if (!tagOk || !forbiddenOk || !reachOk)
+        {
+            stuckTimer += tick;
+            if (stuckTimer >= stuckWarnAfter)
+            {
+                stuckTimer = 0f;
+                Debug.LogWarning($"{collectorName} waiting on #{p.id}: tagOk={tagOk}, forbiddenOk={forbiddenOk}, reachable={reachOk}, pos={(p.visualTransform != null ? p.visualTransform.position.ToString("F2") : "no visual")}");
+            }
+            return;
+        }
+
+        stuckTimer = 0f;
         p = source.Take();
         if (p == null) return;
         Accept(p);

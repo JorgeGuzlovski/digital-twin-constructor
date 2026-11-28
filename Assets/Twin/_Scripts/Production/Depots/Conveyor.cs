@@ -9,7 +9,7 @@ public class ConveyorInput
     public MonoBehaviour source;
 }
 
-public class Conveyor : MonoBehaviour
+public class Conveyor : MonoBehaviour, ISimTickable
 {
     [SerializeField] private string conveyorName = "Conveyor";
     [SerializeField] private float speed = 1f;
@@ -53,19 +53,12 @@ public class Conveyor : MonoBehaviour
             Debug.LogError($"{conveyorName}: Clock.Instance is null");
             return;
         }
-        Clock.Instance.OnSimulationTick += HandleTick;
 
         if (outputSegment != null && !logicalConveyors.Contains(outputSegment))
             Debug.LogWarning($"{conveyorName}: outputSegment is not in logicalConveyors list");
     }
 
-    private void OnDestroy()
-    {
-        if (Clock.Instance != null)
-            Clock.Instance.OnSimulationTick -= HandleTick;
-    }
-
-    private void HandleTick(float tick)
+    public void SimTick(float tick)
     {
         for (int i = 0; i < resolved.Count; i++)
         {

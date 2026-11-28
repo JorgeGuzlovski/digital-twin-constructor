@@ -13,6 +13,6 @@ MonoBehaviour:
   m_Name: Creaming
   m_EditorClassIdentifier: 
   displayName: Creaming
-  defaultProcessingTime: 0.9
+  defaultProcessingTime: 0.5
   defaultSequence: {fileID: 11400000, guid: 9c9144974abf9f1488383dda57c30b16, type: 2}
   color: {r: 1, g: 1, b: 1, a: 1}

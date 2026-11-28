@@ -14,7 +14,7 @@ public class StationOperation
 
 public enum StationCondition { Idle, Processing, Ready }
 
-public class Station : MonoBehaviour, IProductSource
+public class Station : MonoBehaviour, IProductSource, ISimTickable
 {
     [SerializeField] private string stationName = "Station";
     [SerializeField] private WorkSpace workspace;
@@ -22,6 +22,7 @@ public class Station : MonoBehaviour, IProductSource
     [SerializeField] private List<LogicalConveyor> inputSegments = new List<LogicalConveyor>();
     [SerializeField] private List<StationOperation> operations = new List<StationOperation>();
     [SerializeField] private string completedRouteTag = "finished";
+    [SerializeField] private float stuckWarnAfter = 3f;
 
     private readonly Dictionary<OperationKind, StationOperation> map = new Dictionary<OperationKind, StationOperation>();
     private readonly ProcessPlayer player = new ProcessPlayer();
@@ -29,6 +30,7 @@ public class Station : MonoBehaviour, IProductSource
     private float processingTimer;
     private float blockedTimer;
     private float currentDuration = 1f;
+    private float stuckTimer;
     private StationCondition condition = StationCondition.Idle;
     private Product product;
     private OperationKind currentOperation;
@@ -38,6 +40,7 @@ public class Station : MonoBehaviour, IProductSource
     public OperationKind CurrentOperation => currentOperation;
     public float BlockedTime => blockedTimer;
     public bool HasProduct => condition == StationCondition.Ready && product != null;
+    public bool HoldsProduct => product != null;
 
     private void Awake()
     {
@@ -59,17 +62,10 @@ public class Station : MonoBehaviour, IProductSource
             Debug.LogError($"{stationName}: Clock.Instance is null");
             return;
         }
-        Clock.Instance.OnSimulationTick += HandleTick;
 
         if (map.Count == 0) Debug.LogError($"{stationName}: no operations configured");
         if (inputSegments.Count == 0) Debug.LogError($"{stationName}: no input segments");
         if (workspace == null) Debug.LogWarning($"{stationName}: no workspace — reachability gate disabled");
-    }
-
-    private void OnDestroy()
-    {
-        if (Clock.Instance != null)
-            Clock.Instance.OnSimulationTick -= HandleTick;
     }
 
     public Product Peek() => HasProduct ? product : null;
@@ -88,12 +84,13 @@ public class Station : MonoBehaviour, IProductSource
         return p;
     }
 
-    private void HandleTick(float tick)
+    public void SimTick(float tick)
     {
         switch (condition)
         {
             case StationCondition.Idle:
-                TryTake();
+                if (TryTakeProduct()) stuckTimer = 0f;
+                else DiagnoseStuck(tick);
                 break;
 
             case StationCondition.Processing:
@@ -108,7 +105,7 @@ public class Station : MonoBehaviour, IProductSource
         }
     }
 
-    private void TryTake()
+    private bool TryTakeProduct()
     {
         foreach (LogicalConveyor seg in inputSegments)
         {
@@ -141,8 +138,9 @@ public class Station : MonoBehaviour, IProductSource
             }
 
             Debug.Log($"{stationName}: took {product.id} for {op.DisplayName} ({currentDuration:F2}s)");
-            return;
+            return true;
         }
+        return false;
     }
 
     private void CompleteOperation()
@@ -163,5 +161,34 @@ public class Station : MonoBehaviour, IProductSource
 
         string next = product.CurrentOperation != null ? product.CurrentOperation.DisplayName : "Done";
         Debug.Log($"{stationName}: {product.id} done {done.DisplayName} → {next}");
+    }
+    private void DiagnoseStuck(float dt)
+    {
+        bool any = false;
+        foreach (LogicalConveyor seg in inputSegments)
+            if (seg != null && seg.HasProduct) { any = true; break; }
+
+        if (!any) { stuckTimer = 0f; return; }
+
+        stuckTimer += dt;
+        if (stuckTimer < stuckWarnAfter) return;
+        stuckTimer = 0f;
+
+        foreach (LogicalConveyor seg in inputSegments)
+        {
+            if (seg == null || !seg.HasProduct) continue;
+            Product p = seg.Peek();
+            if (p == null) continue;
+
+            OperationKind op = p.CurrentOperation;
+            bool opOk = op != null && map.ContainsKey(op);
+            bool reachOk = workspace == null || workspace.CanReach(p);
+            string pos = p.visualTransform != null ? p.visualTransform.position.ToString("F2") : "no visual";
+
+            Debug.LogWarning(
+                $"{stationName} IDLE, but '{seg.LogicalConveyorName}' holds {seg.Count}. " +
+                $"Head #{p.id}: op={(op != null ? op.DisplayName : "null")}, opMatch={opOk}, " +
+                $"reachable={reachOk}, atEnd={seg.IsAtEnd(p)}, pos={pos}");
+        }
     }
 }

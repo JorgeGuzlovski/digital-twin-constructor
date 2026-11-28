@@ -1,6 +1,6 @@
 ﻿using UnityEngine;
 
-public class ProductSpawner : MonoBehaviour, IProductSource
+public class ProductSpawner : MonoBehaviour, IProductSource, ISimTickable
 {
     [SerializeField] private string spawnerName = "Spawner";
     [SerializeField] private ProductKind kind;
@@ -22,17 +22,11 @@ public class ProductSpawner : MonoBehaviour, IProductSource
             Debug.LogError($"{spawnerName}: Clock.Instance is null");
             return;
         }
-        Clock.Instance.OnSimulationTick += HandleTick;
 
         if (kind == null) Debug.LogError($"{spawnerName}: kind is not assigned");
         else if (!kind.Validate(out string err)) Debug.LogError($"{spawnerName}: {err}");
     }
 
-    private void OnDestroy()
-    {
-        if (Clock.Instance != null)
-            Clock.Instance.OnSimulationTick -= HandleTick;
-    }
 
     public Product Peek() => pendingProduct;
 
@@ -45,7 +39,7 @@ public class ProductSpawner : MonoBehaviour, IProductSource
         return p;
     }
 
-    private void HandleTick(float tick)
+    public void SimTick(float tick)
     {
         if (kind == null) return;
         if (pendingProduct != null) return; // backpressure
