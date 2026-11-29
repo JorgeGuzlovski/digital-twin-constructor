@@ -176,6 +176,8 @@ MonoBehaviour:
   - label: Return Stick
     source: {fileID: 535176857}
   outputSegment: {fileID: 878314556}
+  beltMode: 0
+  overloadWarnAfter: 3
 --- !u!1 &330585543
 GameObject:
   m_ObjectHideFlags: 0
@@ -611,12 +613,12 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   stationName: Station #1
   workspace: {fileID: 1488142696}
-  gripTransform: {fileID: 0}
+  gripTransform: {fileID: 535176856}
   inputSegments:
   - {fileID: 1040274181}
   operations:
   - operation: {fileID: 11400000, guid: 88481b47112a4e34cab7051ecbd58d19, type: 2}
-    processingTime: 0.9
+    processingTime: 2
     sequence: {fileID: 11400000, guid: 9c9144974abf9f1488383dda57c30b16, type: 2}
   completedRouteTag: finished
   stuckWarnAfter: 3
@@ -659,6 +661,7 @@ MonoBehaviour:
   collectors:
   - {fileID: 454547043}
   sampleInterval: 0.5
+  throughputWindow: 5
 --- !u!4 &601587754
 Transform:
   m_ObjectHideFlags: 0
@@ -920,7 +923,7 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   spawnerName: Spawner
   kind: {fileID: 11400000, guid: f279fbf86692273429ded7c0161859c5, type: 2}
-  spawnInterval: 1.5
+  spawnInterval: 0.3
   spawnPoint: {fileID: 744851825}
   spawnedCount: 0
 --- !u!1 &814312711
@@ -1086,12 +1089,11 @@ MonoBehaviour:
   m_EditorClassIdentifier: 
   logicalConveyorName: LogicalConveyor #1
   capacity: 10
-  servedOperations:
-  - {fileID: 11400000, guid: 88481b47112a4e34cab7051ecbd58d19, type: 2}
+  servedOperations: []
   acceptedKinds: []
   startPoint: {x: -2.5, y: 0, z: 0}
   endPoint: {x: 2.5, y: 0, z: 0}
-  productSpacing: 0
+  productSpacing: 0.5
 --- !u!1 &943551600
 GameObject:
   m_ObjectHideFlags: 0
@@ -1269,7 +1271,7 @@ MonoBehaviour:
   acceptedKinds: []
   startPoint: {x: -2.5, y: 0, z: 0}
   endPoint: {x: 2.5, y: 0, z: 0}
-  productSpacing: 0
+  productSpacing: 0.5
 --- !u!1 &1299106579
 GameObject:
   m_ObjectHideFlags: 0
@@ -1491,7 +1493,7 @@ Transform:
   m_GameObject: {fileID: 1788616818}
   serializedVersion: 2
   m_LocalRotation: {x: 0, y: 0, z: 0, w: 1}
-  m_LocalPosition: {x: -50, y: -0.5, z: -50}
+  m_LocalPosition: {x: -50, y: -1, z: -50}
   m_LocalScale: {x: 100, y: 1, z: 100}
   m_ConstrainProportionsScale: 0
   m_Children: []

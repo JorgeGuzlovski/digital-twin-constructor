@@ -1,4 +1,5 @@
 ﻿using System.Collections.Generic;
+using System.Linq;
 using UnityEngine;
 
 public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
@@ -22,6 +23,9 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
     public bool CanAccept => capacity <= 0 || products.Count < capacity;
     public IEnumerable<Product> Contents => products;
 
+    // Привод: управляется мастер-конвейером
+    public bool Running { get; set; } = true;
+
     public float Length => Vector3.Distance(startPoint, endPoint);
     public Vector3 GetEntryPoint() => transform.position + startPoint;
     public Vector3 GetEndPoint() => transform.position + endPoint;
@@ -29,12 +33,14 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
 
     public float GetProgress(Product p) => progress.TryGetValue(p, out float d) ? d : 0f;
     public bool IsAtEnd(Product p) => GetProgress(p) >= Length - 0.001f;
+    public bool HeadAtDischarge => Count > 0 && IsAtEnd(Peek());
 
     public bool ServesOperation(OperationKind op) => op != null && servedOperations.Contains(op);
     public bool AcceptsKind(Product p) => p != null && (acceptedKinds.Count == 0 || acceptedKinds.Contains(p.kind));
     public bool Serves(Product p) => p != null && ServesOperation(p.CurrentOperation) && AcceptsKind(p);
 
     public Product Peek() => products.Count > 0 ? products.Peek() : null;
+    public IReadOnlyList<OperationKind> ServedOperationsPublic => servedOperations;
 
     public Product Take()
     {
@@ -54,28 +60,43 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
             return;
         }
 
+        Product tail = products.Count > 0 ? products.Last() : null;
         products.Enqueue(product);
-        progress[product] = 0f;
-        Place(product, 0f);
-        Debug.Log($"{logicalConveyorName}: product {product.id} accepted. In queue: {products.Count}");
+
+        // Новый встаёт за хвостом; если хвост уже на ленте — в очередь ПЕРЕД входом (отрицательный прогресс)
+        float start = 0f;
+        if (tail != null)
+            start = Mathf.Min(0f, GetProgress(tail) - productSpacing);
+
+        progress[product] = start;
+        Place(product, start);
+        Debug.Log($"{logicalConveyorName}: product {product.id} accepted at {start:F2}. In queue: {products.Count}");
     }
 
     public void MoveProducts(float tick)
     {
+        if (!Running) return;
         if (products.Count == 0) return;
 
         float speed = master != null ? master.Speed : 1f;
-        float len = Length;
-        int index = 0;
+        float step = speed * tick;
+
+        // Голова не уезжает дальше конца участка
+        float ceiling = Length;
 
         foreach (Product p in products)
         {
-            // УПОР: голова встаёт в конец участка, остальные копятся позади с шагом spacing
-            float limit = Mathf.Max(0f, len - index * productSpacing);
-            float d = Mathf.Clamp(GetProgress(p) + speed * tick, 0f, limit);
+            float current = GetProgress(p);
+            float desired = current + step;
+
+            float d = desired <= ceiling ? desired : ceiling;
+            if (d < current) d = current;   // назад не откатываем
+
             progress[p] = d;
             Place(p, d);
-            index++;
+
+            // Следующий не подъедет ближе spacing к этому
+            ceiling = d - productSpacing;
         }
     }
 
@@ -83,6 +104,8 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
     {
         if (p.visualTransform == null) return;
         if (p.visualTransform.parent != null) p.visualTransform.SetParent(null, true);
+
+        distance = Mathf.Clamp(distance, 0f, Length);   // ← ЖЁСТКИЙ потолок, всегда
 
         Vector3 a = GetEntryPoint();
         Vector3 dir = Length > 0.0001f ? (GetEndPoint() - a).normalized : Vector3.right;

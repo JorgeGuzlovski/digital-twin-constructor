@@ -16,13 +16,23 @@ public class Conveyor : MonoBehaviour, ISimTickable
     [SerializeField] public List<LogicalConveyor> logicalConveyors = new List<LogicalConveyor>();
     [SerializeField] private List<ConveyorInput> inputs = new List<ConveyorInput>();
     [SerializeField] private LogicalConveyor outputSegment;
+    [SerializeField] private BeltMode beltMode = BeltMode.SingleDrive;
+    [SerializeField] private float overloadWarnAfter = 3f;
 
     private readonly List<IProductSource> resolved = new List<IProductSource>();
     private bool warnedNoOutput;
 
+    private float lastTick;
+    private float blockedTime;
+    private bool overloadWarned;
+
+
+    public enum BeltMode { SingleDrive, Accumulating }
     public string ConveyorName => conveyorName;
     public float Speed => speed;
     public IReadOnlyList<LogicalConveyor> Segments => logicalConveyors;
+    public bool IsBeltStopped { get; private set; }
+    public float BlockedTime => blockedTime;
 
     private void Awake()
     {
@@ -44,6 +54,8 @@ public class Conveyor : MonoBehaviour, ISimTickable
             }
             logicalConveyors[i].SetConveyor(this);
         }
+
+        ValidateRouting();
     }
 
     private void Start()
@@ -58,8 +70,37 @@ public class Conveyor : MonoBehaviour, ISimTickable
             Debug.LogWarning($"{conveyorName}: outputSegment is not in logicalConveyors list");
     }
 
+    private void ValidateRouting()
+    {
+        var seen = new Dictionary<OperationKind, LogicalConveyor>();
+
+        foreach (LogicalConveyor seg in logicalConveyors)
+        {
+            if (seg == null) continue;
+
+            foreach (OperationKind op in seg.ServedOperationsPublic)
+            {
+                if (op == null) continue;
+
+                if (seen.ContainsKey(op))
+                {
+                    Debug.LogError(
+                        $"{conveyorName}: operation '{op.DisplayName}' is served by BOTH " +
+                        $"'{seen[op].LogicalConveyorName}' and '{seg.LogicalConveyorName}'. " +
+                        $"Routing is ambiguous — products will silently misroute when one segment fills up.");
+                }
+                else
+                {
+                    seen[op] = seg;
+                }
+            }
+        }
+    }
+
     public void SimTick(float tick)
     {
+        lastTick = tick;
+
         for (int i = 0; i < resolved.Count; i++)
         {
             IProductSource src = resolved[i];
@@ -98,7 +139,62 @@ public class Conveyor : MonoBehaviour, ISimTickable
             target.Accept(p);
         }
 
+        UpdateBeltDrive();
+
         foreach (LogicalConveyor seg in logicalConveyors)
             if (seg != null) seg.MoveProducts(tick);
+    }
+
+    private void UpdateBeltDrive()
+    {
+        bool anyBlocked = false;
+
+        foreach (LogicalConveyor seg in logicalConveyors)
+        {
+            if (seg == null) continue;
+            bool blocked = seg.HeadAtDischarge;
+            if (blocked) anyBlocked = true;
+
+            // Accumulating: каждая зона со своей муфтой
+            if (beltMode == BeltMode.Accumulating)
+                seg.Running = !blocked;
+        }
+
+        // SingleDrive: один мотор на весь ремень
+        if (beltMode == BeltMode.SingleDrive)
+        {
+            IsBeltStopped = anyBlocked;
+            foreach (LogicalConveyor seg in logicalConveyors)
+                if (seg != null) seg.Running = !anyBlocked;
+        }
+        else
+        {
+            IsBeltStopped = false;
+        }
+
+        if (anyBlocked)
+        {
+            blockedTime += lastTick;
+            if (blockedTime >= overloadWarnAfter && !overloadWarned)
+            {
+                overloadWarned = true;
+                Debug.LogWarning(
+                    $"{conveyorName}: belt blocked for {blockedTime:F1}s — downstream cannot keep up with inflow. " +
+                    $"Queue: {TotalQueued()}. Check station processing time vs spawn interval.");
+            }
+        }
+        else
+        {
+            blockedTime = 0f;
+            overloadWarned = false;
+        }
+    }
+
+    private int TotalQueued()
+    {
+        int n = 0;
+        foreach (LogicalConveyor seg in logicalConveyors)
+            if (seg != null) n += seg.Count;
+        return n;
     }
 }

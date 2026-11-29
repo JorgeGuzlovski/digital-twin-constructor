@@ -34,6 +34,7 @@ public class Station : MonoBehaviour, IProductSource, ISimTickable
     private StationCondition condition = StationCondition.Idle;
     private Product product;
     private OperationKind currentOperation;
+    private float slowestOperationTime;
 
     public string StationName => stationName;
     public StationCondition Condition => condition;
@@ -41,6 +42,7 @@ public class Station : MonoBehaviour, IProductSource, ISimTickable
     public float BlockedTime => blockedTimer;
     public bool HasProduct => condition == StationCondition.Ready && product != null;
     public bool HoldsProduct => product != null;
+    public float SlowestOperationTime => slowestOperationTime;
 
     private void Awake()
     {
@@ -66,6 +68,14 @@ public class Station : MonoBehaviour, IProductSource, ISimTickable
         if (map.Count == 0) Debug.LogError($"{stationName}: no operations configured");
         if (inputSegments.Count == 0) Debug.LogError($"{stationName}: no input segments");
         if (workspace == null) Debug.LogWarning($"{stationName}: no workspace — reachability gate disabled");
+
+        float slowest = 0f;
+        foreach (StationOperation so in operations)
+        {
+            float t = so.processingTime > 0f ? so.processingTime : so.operation.DefaultProcessingTime;
+            slowest = Mathf.Max(slowest, t);
+        }
+        slowestOperationTime = slowest;
     }
 
     public Product Peek() => HasProduct ? product : null;
