@@ -7,20 +7,25 @@ public class Collector : MonoBehaviour, IProductSink, ISimTickable
     [SerializeField] private string collectorName = "Collector";
     [SerializeField] private MonoBehaviour sourceDepot;
     [SerializeField] private WorkSpace workSpace;
-    [SerializeField] private string requiredTag = "finished";
-    [SerializeField] private string forbiddenTag = "";
+    [SerializeField] private ProductFilter filter = ProductFilter.QcPass;
     [SerializeField] private bool destroyVisual = true;
     [SerializeField] private float stuckWarnAfter = 3f;
-    private float stuckTimer;
+    [SerializeField] private int keepForInspection = 30;
 
     public int overallCollectedProducts;
-    private readonly List<Product> collected = new List<Product>();
+    public int passedCount;
+    public int failedCount;
+    public int unjudgedCount;
 
+    [SerializeField] private List<Product> recent = new List<Product>();
     public event Action<Product> OnProductionCollected;
-    public IReadOnlyList<Product> Collected => collected;
-    public bool CanAccept => true;
 
     private IProductSource source;
+    public IProductSource Source => source;
+    private float stuckTimer;
+
+    public bool CanAccept => true;
+    public IReadOnlyList<Product> Recent => recent;
 
     private void Awake()
     {
@@ -31,12 +36,6 @@ public class Collector : MonoBehaviour, IProductSink, ISimTickable
 
     private void Start()
     {
-        if (Clock.Instance == null)
-        {
-            Debug.LogError($"{collectorName}: Clock.Instance is null");
-            return;
-        }
-
         if (source == null) Debug.LogError($"{collectorName}: source is not assigned or invalid");
         if (workSpace == null) Debug.LogWarning($"{collectorName}: no workspace — reachability gate disabled");
     }
@@ -46,7 +45,20 @@ public class Collector : MonoBehaviour, IProductSink, ISimTickable
         if (product == null) return;
 
         overallCollectedProducts++;
-        collected.Add(product);
+        if (product.IsQcFail) failedCount++;
+        else
+        {
+            passedCount++;
+            if (!product.IsQcPass)
+            {
+                unjudgedCount++;
+                Debug.LogWarning($"{collectorName}: #{product.id} принят без вердикта QC — учтён как годный");
+            }
+        }
+
+        recent.Add(product);
+        while (recent.Count > keepForInspection) recent.RemoveAt(0);
+
         OnProductionCollected?.Invoke(product);
         Debug.Log($"{collectorName}: collected {product}");
 
@@ -60,24 +72,30 @@ public class Collector : MonoBehaviour, IProductSink, ISimTickable
         Product p = source.Peek();
         if (p == null) { stuckTimer = 0f; return; }
 
-        bool tagOk = string.IsNullOrEmpty(requiredTag) || p.HasTag(requiredTag);
-        bool forbiddenOk = string.IsNullOrEmpty(forbiddenTag) || !p.HasTag(forbiddenTag);
+        bool filterOk = p.Matches(filter);
         bool reachOk = workSpace == null || workSpace.CanReach(p);
 
-        if (!tagOk || !forbiddenOk || !reachOk)
+        if (filterOk && reachOk)
         {
-            stuckTimer += tick;
-            if (stuckTimer >= stuckWarnAfter)
-            {
-                stuckTimer = 0f;
-                Debug.LogWarning($"{collectorName} waiting on #{p.id}: tagOk={tagOk}, forbiddenOk={forbiddenOk}, reachable={reachOk}, pos={(p.visualTransform != null ? p.visualTransform.position.ToString("F2") : "no visual")}");
-            }
+            stuckTimer = 0f;
+            p = source.Take();
+            if (p != null) Accept(p);
             return;
         }
 
-        stuckTimer = 0f;
-        p = source.Take();
-        if (p == null) return;
-        Accept(p);
+        // Ещё в пути — не затор
+        LogicalConveyor seg = source as LogicalConveyor;
+        if (seg != null && !seg.IsAtEnd(p)) { stuckTimer = 0f; return; }
+
+        stuckTimer += tick;
+        if (stuckTimer >= stuckWarnAfter)
+        {
+            stuckTimer = 0f;
+            string headPos = p.visualTransform != null ? p.visualTransform.position.ToString("F2") : "no visual";
+            string endPos = seg != null ? seg.GetEndPoint().ToString("F2") : "?";
+            string zone = workSpace != null ? workSpace.transform.position.ToString("F2") : "none";
+            Debug.LogWarning($"{collectorName} STUCK on #{p.id}: filter({filter})={filterOk}, reachable={reachOk}, " +
+                             $"headPos={headPos}, beltEnd={endPos}, zoneCenter={zone}");
+        }
     }
 }

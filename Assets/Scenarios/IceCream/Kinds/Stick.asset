@@ -15,6 +15,7 @@ MonoBehaviour:
   displayName: Stick
   route:
   - {fileID: 11400000, guid: 88481b47112a4e34cab7051ecbd58d19, type: 2}
+  - {fileID: 11400000, guid: 122a010f0e23c6140adba969a6d5ab47, type: 2}
   initialPrefab: {fileID: 919132149155446097, guid: d1826a7c593f9e04fa9d53715c351e5f, type: 3}
   visualStages:
   - afterOperation: {fileID: 11400000, guid: 88481b47112a4e34cab7051ecbd58d19, type: 2}

@@ -21,6 +21,8 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
     public int Capacity => capacity;
     public bool HasProduct => products.Count > 0;
     public bool CanAccept => capacity <= 0 || products.Count < capacity;
+    public Conveyor Master => master;
+    public bool BeltStopped => master != null && master.IsBeltStopped;
     public IEnumerable<Product> Contents => products;
 
     // Привод: управляется мастер-конвейером

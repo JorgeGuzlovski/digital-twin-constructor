@@ -31,6 +31,8 @@ public class Conveyor : MonoBehaviour, ISimTickable
     public string ConveyorName => conveyorName;
     public float Speed => speed;
     public IReadOnlyList<LogicalConveyor> Segments => logicalConveyors;
+    public IReadOnlyList<ConveyorInput> Inputs => inputs;
+    public LogicalConveyor OutputSegment => outputSegment;
     public bool IsBeltStopped { get; private set; }
     public float BlockedTime => blockedTime;
 
@@ -188,6 +190,21 @@ public class Conveyor : MonoBehaviour, ISimTickable
             blockedTime = 0f;
             overloadWarned = false;
         }
+    }
+
+    public bool Intake(Product p)
+    {
+        if (p == null) return false;
+
+        LogicalConveyor target = null;
+        if (p.IsRouteComplete) target = outputSegment;
+        else
+            foreach (LogicalConveyor seg in logicalConveyors)
+                if (seg != null && seg.Serves(p) && seg.CanAccept) { target = seg; break; }
+
+        if (target == null) return false;   // места нет — продукт остаётся у станции
+        target.Accept(p);
+        return true;
     }
 
     private int TotalQueued()

@@ -15,13 +15,15 @@ public class SimulationMetrics : MonoBehaviour
     private readonly Queue<SamplePoint> throughputSamples = new Queue<SamplePoint>();
     public bool Sampled { get; private set; }
     public int Released { get; private set; }
-    public int Collected { get; private set; }
+    public int GoodCount { get; private set; }
+    public int RejectCount { get; private set; }
+    public int Collected => GoodCount + RejectCount;
     public int InSegments { get; private set; }
     public int InStations { get; private set; }
     public int Pending { get; private set; }
 
     public int Wip => InSegments + InStations;
-    public int BalanceDelta => Released - (Collected + Wip);
+    public int BalanceDelta => Released - (GoodCount + RejectCount + Wip);
     public bool BalanceOk => BalanceDelta == 0;
 
     public float ThroughputPerMinute { get; private set; }
@@ -116,8 +118,14 @@ public class SimulationMetrics : MonoBehaviour
         Released = 0;
         foreach (ProductSpawner s in spawners) if (s != null) Released += s.spawnedCount;
 
-        Collected = 0;
-        foreach (Collector c in collectors) if (c != null) Collected += c.overallCollectedProducts;
+        GoodCount = 0;
+        RejectCount = 0;
+        foreach (Collector c in collectors)
+        {
+            if (c == null) continue;
+            GoodCount += c.passedCount;
+            RejectCount += c.failedCount;
+        }
 
         InSegments = 0;
         foreach (Conveyor cv in conveyors)

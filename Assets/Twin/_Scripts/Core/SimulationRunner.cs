@@ -38,6 +38,8 @@ public class SimulationRunner : MonoBehaviour
             return;
         }
         Clock.Instance.OnSimulationTick += HandleTick;
+
+        WiringValidator.Validate();
     }
 
     private void OnDestroy()
