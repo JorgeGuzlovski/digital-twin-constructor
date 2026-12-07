@@ -1,0 +1,103 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 620d8fae9db3b8d4ab2c44e3056ec830, type: 3}
+  m_Name: Packaging
+  m_EditorClassIdentifier: 
+  steps:
+  - type: 4
+    weight: 2
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 7
+    weight: 1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 5
+    weight: 0.5
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: Gripper_Z
+    jointDelta: -90
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 5
+    weight: 1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: Gripper_Z
+    jointDelta: 180
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 5
+    weight: 0.5
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: Gripper_Z
+    jointDelta: -90
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 8
+    weight: 0.1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 0
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 9
+    weight: 0.1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 0
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 6
+    weight: 1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 0
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 

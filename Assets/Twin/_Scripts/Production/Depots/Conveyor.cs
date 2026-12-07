@@ -18,6 +18,7 @@ public class Conveyor : MonoBehaviour, ISimTickable
     [SerializeField] private LogicalConveyor outputSegment;
     [SerializeField] private BeltMode beltMode = BeltMode.SingleDrive;
     [SerializeField] private float overloadWarnAfter = 3f;
+    [SerializeField] private bool useOutputAsFallback = false;
 
     private readonly List<IProductSource> resolved = new List<IProductSource>();
     private bool warnedNoOutput;
@@ -134,7 +135,7 @@ public class Conveyor : MonoBehaviour, ISimTickable
                 }
             }
 
-            if (target == null) continue;
+            if (target == null || !target.CanAccept) continue;
 
             p = src.Take();
             if (p == null) continue;
@@ -142,7 +143,11 @@ public class Conveyor : MonoBehaviour, ISimTickable
         }
 
         UpdateBeltDrive();
-
+        for (int i = logicalConveyors.Count - 1; i >= 0; i--)
+        {
+            LogicalConveyor seg = logicalConveyors[i];
+            if (seg != null) seg.TryCascade();
+        }
         foreach (LogicalConveyor seg in logicalConveyors)
             if (seg != null) seg.MoveProducts(tick);
     }
@@ -192,17 +197,22 @@ public class Conveyor : MonoBehaviour, ISimTickable
         }
     }
 
+    public LogicalConveyor ResolveTarget(Product p)
+    {
+        if (p == null) return null;
+
+        if (p.IsRouteComplete) return outputSegment;
+
+        foreach (LogicalConveyor seg in logicalConveyors)
+            if (seg != null && seg.Serves(p) && seg.CanAccept) return seg;
+
+        return useOutputAsFallback ? outputSegment : null;
+    }
+
     public bool Intake(Product p)
     {
-        if (p == null) return false;
-
-        LogicalConveyor target = null;
-        if (p.IsRouteComplete) target = outputSegment;
-        else
-            foreach (LogicalConveyor seg in logicalConveyors)
-                if (seg != null && seg.Serves(p) && seg.CanAccept) { target = seg; break; }
-
-        if (target == null) return false;   // места нет — продукт остаётся у станции
+        LogicalConveyor target = ResolveTarget(p);
+        if (target == null || !target.CanAccept) return false;
         target.Accept(p);
         return true;
     }

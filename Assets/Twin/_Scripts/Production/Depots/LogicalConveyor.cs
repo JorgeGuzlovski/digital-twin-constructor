@@ -11,6 +11,21 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
     [SerializeField] private Vector3 startPoint = Vector3.zero;
     [SerializeField] private Vector3 endPoint = Vector3.right * 5f;
     [SerializeField, Min(0f)] private float productSpacing = 0.5f;
+    [SerializeField] private LogicalConveyor nextSegment;
+
+    public LogicalConveyor NextSegment => nextSegment;
+    public bool TryCascade()
+    {
+        if (nextSegment == null) return false;
+        if (Count == 0 || !IsAtEnd(Peek())) return false;
+        if (!nextSegment.CanAccept) return false;
+
+        Product p = Take();
+        if (p == null) return false;
+
+        nextSegment.Accept(p);
+        return true;
+    }
 
     private Conveyor master;
     private readonly Queue<Product> products = new Queue<Product>();
@@ -18,19 +33,31 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
 
     public string LogicalConveyorName => logicalConveyorName;
     public int Count => products.Count;
-    public int Capacity => capacity;
+    public int GeometricCapacity =>
+        productSpacing > 0.0001f ? Mathf.FloorToInt(Length / productSpacing) : int.MaxValue;
+    public int Capacity => capacity > 0 ? Mathf.Min(capacity, GeometricCapacity) : GeometricCapacity;
     public bool HasProduct => products.Count > 0;
-    public bool CanAccept => capacity <= 0 || products.Count < capacity;
+    public bool CanAccept
+    {
+        get
+        {
+            if (Count >= Capacity) return false;
+
+            // У точки входа нет места: хвост ещё стоит на ней (ремень встал очередью до входа)
+            if (Count > 0 && GetProgress(products.Last()) <= 0.001f) return false;
+
+            return true;
+        }
+    }
     public Conveyor Master => master;
     public bool BeltStopped => master != null && master.IsBeltStopped;
     public IEnumerable<Product> Contents => products;
 
-    // Привод: управляется мастер-конвейером
     public bool Running { get; set; } = true;
 
     public float Length => Vector3.Distance(startPoint, endPoint);
-    public Vector3 GetEntryPoint() => transform.position + startPoint;
-    public Vector3 GetEndPoint() => transform.position + endPoint;
+    public Vector3 GetEntryPoint() => transform.TransformPoint(startPoint);
+    public Vector3 GetEndPoint() => transform.TransformPoint(endPoint);
     public void SetConveyor(Conveyor conveyor) => master = conveyor;
 
     public float GetProgress(Product p) => progress.TryGetValue(p, out float d) ? d : 0f;
@@ -43,6 +70,7 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
 
     public Product Peek() => products.Count > 0 ? products.Peek() : null;
     public IReadOnlyList<OperationKind> ServedOperationsPublic => servedOperations;
+    public IReadOnlyList<OperationKind> ServedOperations => servedOperations;
 
     public Product Take()
     {
@@ -82,22 +110,17 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
 
         float speed = master != null ? master.Speed : 1f;
         float step = speed * tick;
-
-        // Голова не уезжает дальше конца участка
         float ceiling = Length;
 
         foreach (Product p in products)
         {
             float current = GetProgress(p);
             float desired = current + step;
-
             float d = desired <= ceiling ? desired : ceiling;
-            if (d < current) d = current;   // назад не откатываем
+            if (d < current) d = current;
 
             progress[p] = d;
             Place(p, d);
-
-            // Следующий не подъедет ближе spacing к этому
             ceiling = d - productSpacing;
         }
     }
@@ -107,10 +130,9 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
         if (p.visualTransform == null) return;
         if (p.visualTransform.parent != null) p.visualTransform.SetParent(null, true);
 
-        distance = Mathf.Clamp(distance, 0f, Length);   // ← ЖЁСТКИЙ потолок, всегда
-
         Vector3 a = GetEntryPoint();
-        Vector3 dir = Length > 0.0001f ? (GetEndPoint() - a).normalized : Vector3.right;
+        Vector3 b = GetEndPoint();
+        Vector3 dir = Length > 0.0001f ? (b - a).normalized : transform.right;
         p.visualTransform.position = a + dir * distance;
     }
 
@@ -120,6 +142,6 @@ public class LogicalConveyor : MonoBehaviour, IProductSource, IProductSink
         Gizmos.DrawLine(GetEntryPoint(), GetEndPoint());
         Gizmos.DrawWireSphere(GetEntryPoint(), 0.08f);
         Gizmos.color = Color.red;
-        Gizmos.DrawWireCube(GetEndPoint(), Vector3.one * 0.15f); // упор
+        Gizmos.DrawWireCube(GetEndPoint(), Vector3.one * 0.15f);
     }
 }

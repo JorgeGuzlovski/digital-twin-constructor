@@ -1,7 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
 using UnityEngine;
-using UnityEngine.Serialization;
 
 [Serializable]
 public class StationOperation
@@ -17,24 +16,29 @@ public enum StationCondition { Idle, Processing, Ready }
 
 public class Station : MonoBehaviour, ISimTickable
 {
+    public enum StationRole { Production, Inspection }
+
     [SerializeField] private string stationName = "Station";
     [SerializeField] private WorkSpace workspace;
-    [SerializeField] private Transform gripTransform;
+    [SerializeField] private ManipulatorKinematics kinematics;
     [SerializeField] private List<LogicalConveyor> inputSegments = new List<LogicalConveyor>();
     [SerializeField] private List<StationOperation> operations = new List<StationOperation>();
     [SerializeField] private Product product;
     [SerializeField] private float stuckWarnAfter = 3f;
-    [SerializeField, Range(0f, 1f)] private float defectChance = 0f;
-    [SerializeField, FormerlySerializedAs("directOutputs")]
-    private List<StationOutput> dispatch = new List<StationOutput>();
 
-    public IReadOnlyList<StationOutput> Dispatch => dispatch;
-
-    public enum StationRole { Production, Inspection }
+    [Header("Quality")]
     [SerializeField] private StationRole role = StationRole.Production;
+    [SerializeField, Range(0f, 1f)] private float defectChance = 0f;
     [SerializeField] private string defectName = "smudge";
 
+    [Header("Routing")]
+    [SerializeField] private List<StationOutput> dispatch = new List<StationOutput>();
+
+    [Header("Простые анимируемые части")]
+    [SerializeField] private List<StationPart> parts = new List<StationPart>();
+
     private readonly Dictionary<OperationKind, StationOperation> map = new Dictionary<OperationKind, StationOperation>();
+    private readonly Dictionary<string, Transform> partMap = new Dictionary<string, Transform>();
     private readonly ProcessPlayer player = new ProcessPlayer();
 
     private float processingTimer;
@@ -43,48 +47,63 @@ public class Station : MonoBehaviour, ISimTickable
     private float stuckTimer;
     private StationCondition condition = StationCondition.Idle;
     private OperationKind currentOperation;
-    private float slowestOperationTime;
+    private bool dispatchWarned;
 
     public string StationName => stationName;
     public StationCondition Condition => condition;
     public OperationKind CurrentOperation => currentOperation;
     public float BlockedTime => blockedTimer;
+    public bool HoldsProduct => IsReal(product);
+    public IReadOnlyList<StationOutput> Dispatch => dispatch;
+
     private static bool IsReal(Product p) => p != null && p.kind != null && p.id > 0;
-    private bool IsClaimedByDirectOutput(Product p)
+    private bool phaseAdvanced;
+
+    // Вызывается из последовательности (шаг AdvancePhase)
+    private void AdvancePhaseFromSequence()
     {
-        if (p == null) return false;
+        if (!IsReal(product) || phaseAdvanced) return;
+
+        OperationKind done = currentOperation;
+        product.AdvanceRoute();
+        ProductVisual.ApplyStage(product, done);
+
+        // КРИТИЧНО: префаб подменился, старый трансформ уничтожен
+        player.RebindProduct(product.visualTransform);
+
+        if (product.IsRouteComplete)
+            product.finishedAt = Clock.Instance != null ? Clock.Instance.elapsedTime : 0f;
+
+        phaseAdvanced = true;
+    }
+
+    // Куда продукт поедет дальше — для шага MoveGripToNextEntry
+    private Vector3? ResolvePlacePoint()
+    {
+        if (!IsReal(product)) return null;
+
         foreach (StationOutput o in dispatch)
         {
             if (o == null || o.target == null) continue;
-            if (p.Matches(o.filter)) return true;
-        }
-        return false;
-    }
-    
-    // Для метрик WIP продукт всё ещё в системе, независимо от резерва
-    public bool HoldsProduct => IsReal(product);
-    public float SlowestOperationTime => slowestOperationTime;
+            if (!product.Matches(o.filter)) continue;
+            if (o.requiredKind != null && product.kind != o.requiredKind) continue;
+            if (o.requiredNextOperation != null && product.CurrentOperation != o.requiredNextOperation) continue;
 
-    public IReadOnlyList<StationOutput> DirectOutputs => dispatch;
-
-    public bool CoversAllOutcomes
-    {
-        get
-        {
-            bool pass = false, fail = false;
-            foreach (StationOutput o in dispatch)
+            if (o.target is Conveyor cv)
             {
-                if (o == null) continue;
-                if (o.filter == ProductFilter.QcPass) pass = true;
-                if (o.filter == ProductFilter.QcFail) fail = true;
+                LogicalConveyor seg = cv.ResolveTarget(product);
+                return seg != null ? seg.GetEntryPoint() : (Vector3?)null;
             }
-            return pass && fail;
+
+            if (o.target is LogicalConveyor direct) return direct.GetEntryPoint();
+
+            return o.target.transform.position;   // коллектор и прочее
         }
+        return null;
     }
 
     private void Awake()
     {
-        // Unity автосоздаёт экземпляр сериализуемого plain-класса — это фантом, не продукт
         product = null;
         currentOperation = null;
         condition = StationCondition.Idle;
@@ -102,6 +121,15 @@ public class Station : MonoBehaviour, ISimTickable
             }
             if (!map.ContainsKey(so.operation)) map.Add(so.operation, so);
         }
+
+        partMap.Clear();
+        foreach (StationPart sp in parts)
+        {
+            if (sp == null || sp.part == null || string.IsNullOrEmpty(sp.partName)) continue;
+            string key = sp.partName.Trim();
+            if (!partMap.ContainsKey(key)) partMap.Add(key, sp.part);
+            else Debug.LogWarning($"{stationName}: дубликат имени части '{key}' — оставлена первая");
+        }
     }
 
     private void Start()
@@ -115,15 +143,7 @@ public class Station : MonoBehaviour, ISimTickable
         if (map.Count == 0) Debug.LogError($"{stationName}: no operations configured");
         if (inputSegments.Count == 0) Debug.LogError($"{stationName}: no input segments");
         if (workspace == null) Debug.LogWarning($"{stationName}: no workspace — reachability gate disabled");
-
-        float slowest = 0f;
-        foreach (StationOperation so in operations)
-        {
-            if (so == null || so.operation == null) continue;
-            float t = so.processingTime > 0f ? so.processingTime : so.operation.DefaultProcessingTime;
-            slowest = Mathf.Max(slowest, t);
-        }
-        slowestOperationTime = slowest;
+        if (kinematics == null) Debug.LogWarning($"{stationName}: no Kinematics — движения манипулятора не будет");
     }
 
     public void SimTick(float tick)
@@ -171,14 +191,11 @@ public class Station : MonoBehaviour, ISimTickable
 
             currentDuration = so.processingTime > 0f ? so.processingTime : op.DefaultProcessingTime;
             ProcessSequence seq = so.sequence != null ? so.sequence : op.DefaultSequence;
+            phaseAdvanced = false;
 
-            if (product.visualTransform != null)
-            {
-                if (seq != null)
-                    player.Begin(seq, product.visualTransform, transform, gripTransform);
-                else if (gripTransform != null)
-                    product.visualTransform.SetParent(gripTransform, false);
-            }
+            if (product.visualTransform != null && seq != null)
+                player.Begin(seq, product.visualTransform, transform, kinematics, partMap,
+                             AdvancePhaseFromSequence, ResolvePlacePoint);
 
             Debug.Log($"{stationName}: took {product.id} for {op.DisplayName} ({currentDuration:F2}s)");
             return true;
@@ -192,32 +209,24 @@ public class Station : MonoBehaviour, ISimTickable
 
         OperationKind done = currentOperation;
 
-        product.AdvanceRoute();
-        ProductVisual.ApplyStage(product, done);
+        if (!phaseAdvanced) AdvancePhaseFromSequence();
 
         if (role == StationRole.Production)
         {
-            // Событие дефекта: копится в историю
             if (defectChance > 0f && SimulationRandom.Value < defectChance)
                 product.AddDefect(defectName);
         }
-        else // Inspection
+        else
         {
-            // defectChance = вероятность ПРОПУСТИТЬ существующий дефект
             bool missed = defectChance > 0f && SimulationRandom.Value < defectChance;
             product.SetQcVerdict(product.HasDefects && !missed ? "fail" : "pass");
         }
-
-        if (product.IsRouteComplete)
-            product.finishedAt = Clock.Instance != null ? Clock.Instance.elapsedTime : 0f;
 
         condition = StationCondition.Ready;
 
         string next = product.CurrentOperation != null ? product.CurrentOperation.DisplayName : "Done";
         Debug.Log($"{stationName}: #{product.id} done {done.DisplayName} → {next} | {product}");
     }
-
-    private bool dispatchWarned;
 
     private void TryDispatch()
     {
@@ -230,7 +239,6 @@ public class Station : MonoBehaviour, ISimTickable
             if (o.requiredKind != null && product.kind != o.requiredKind) continue;
             if (o.requiredNextOperation != null && product.CurrentOperation != o.requiredNextOperation) continue;
 
-            // Запись подошла. Если места нет — ЖДЁМ, на следующие записи не падаем.
             if (o.target is Conveyor cv)
             {
                 if (!cv.Intake(product)) return;
@@ -268,6 +276,7 @@ public class Station : MonoBehaviour, ISimTickable
         currentOperation = null;
         processingTimer = 0f;
         dispatchWarned = false;
+        phaseAdvanced = false;
         condition = StationCondition.Idle;
     }
 
@@ -281,7 +290,7 @@ public class Station : MonoBehaviour, ISimTickable
             if (head != null && seg.IsAtEnd(head)) { anyArrived = true; break; }
         }
 
-        if (!anyArrived) { stuckTimer = 0f; return; }   // всё в пути — норма
+        if (!anyArrived) { stuckTimer = 0f; return; }
 
         stuckTimer += dt;
         if (stuckTimer < stuckWarnAfter) return;

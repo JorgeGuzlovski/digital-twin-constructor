@@ -21,7 +21,8 @@ public class MetricsOverlay : MonoBehaviour
         {
             float t = Clock.Instance != null ? Clock.Instance.elapsedTime : 0f;
             GUILayout.Label($"Sim time: {t:F1}s   scale: {(Clock.Instance != null ? Clock.Instance.timeScale : 0f):F1}x", style);
-            GUILayout.Label($"Released: {metrics.Released}    Collected: {metrics.Collected}", style);
+            float yield = metrics.Collected > 0 ? (float)metrics.GoodCount / metrics.Collected * 100f : 0f;
+            GUILayout.Label($"Released: {metrics.Released} | Good: <color=green>{metrics.GoodCount}</color> | Reject: <color=red>{metrics.RejectCount}</color> ({yield:F1}%)", style);
             GUILayout.Label($"WIP: {metrics.Wip}  (belt {metrics.InSegments} / station {metrics.InStations})   pending {metrics.Pending}", style);
             GUILayout.Label($"Throughput: {metrics.ThroughputPerMinute:F1} /min", style);
             GUILayout.Label($"Cycle: avg {metrics.AvgCycleTime:F2}s   last {metrics.LastCycleTime:F2}s", style);

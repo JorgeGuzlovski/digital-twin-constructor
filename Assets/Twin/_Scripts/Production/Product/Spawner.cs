@@ -7,13 +7,14 @@ public class ProductSpawner : MonoBehaviour, IProductSource, ISimTickable
     [SerializeField] private float spawnInterval = 1.5f;
     [SerializeField] private Transform spawnPoint;
 
-    public int spawnedCount; // отпущено в систему (инкремент в Take)
+    public int spawnedCount;
 
     private float spawnTimer;
     private int nextProductId = 1;
     private Product pendingProduct;
 
     public bool HasProduct => pendingProduct != null;
+    public ProductKind Kind => kind;
 
     private void Start()
     {

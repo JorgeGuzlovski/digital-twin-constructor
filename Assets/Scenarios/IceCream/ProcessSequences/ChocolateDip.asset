@@ -1,0 +1,125 @@
+%YAML 1.1
+%TAG !u! tag:unity3d.com,2011:
+--- !u!114 &11400000
+MonoBehaviour:
+  m_ObjectHideFlags: 0
+  m_CorrespondingSourceObject: {fileID: 0}
+  m_PrefabInstance: {fileID: 0}
+  m_PrefabAsset: {fileID: 0}
+  m_GameObject: {fileID: 0}
+  m_Enabled: 1
+  m_EditorHideFlags: 0
+  m_Script: {fileID: 11500000, guid: 620d8fae9db3b8d4ab2c44e3056ec830, type: 3}
+  m_Name: ChocolateDip
+  m_EditorClassIdentifier: 
+  steps:
+  - type: 4
+    weight: 0.75
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 7
+    weight: 0.1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 3
+    weight: 0.5
+    jointTargets: []
+    gripTarget: {x: -0.6, y: 0.7, z: -0.3}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 3
+    weight: 1
+    jointTargets: []
+    gripTarget: {x: -0.85, y: 0.2, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 2
+    weight: 0.5
+    jointTargets: []
+    gripTarget: {x: -0.85, y: 0.2, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 8
+    weight: 0.05
+    jointTargets: []
+    gripTarget: {x: -0.85, y: 0.2, z: 0}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 3
+    weight: 1
+    jointTargets: []
+    gripTarget: {x: -0.6, y: 0.7, z: -0.3}
+    jointName: 
+    jointDelta: 360
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 9
+    weight: 1
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 0
+    partName: 
+    offset: {x: 0, y: 0.05, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 10
+    weight: 0.05
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 0
+    partName: 
+    offset: {x: 0, y: 0.05, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
+  - type: 6
+    weight: 0.3
+    jointTargets: []
+    gripTarget: {x: 0, y: 0, z: 0}
+    jointName: 
+    jointDelta: 0
+    partName: 
+    offset: {x: 0, y: 0, z: 0}
+    rotationAxis: {x: 0, y: 0, z: 0}
+    angle: 0
+    signal: 
